@@ -90,5 +90,9 @@ jobs:
       # 第九步：观察步骤 —— 类型一致性检查（mypy）
       # 说明：ESBMC 的 Python 前端在本项目的平台上无法产出可用的验证条件，
       # 因此按任务书允许的「另选一个静态分析工具」改用 mypy。
+      # mypy 2.x 没有 --exit-zero 选项（它有错误时一律返回 1），
+      # 所以这里在 shell 层把退出码兜住，并打印一行说明。
       - name: Type check (mypy)
-        run: python -m mypy shared_ledger --no-pretty --exit-zero
+        run: |
+          python -m mypy shared_ledger --no-pretty \
+            || echo "（mypy 报告了类型问题；本步骤为观察步骤，不阻断流水线）"
