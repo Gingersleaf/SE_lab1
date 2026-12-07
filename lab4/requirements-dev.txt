@@ -1,0 +1,19 @@
+# 实验四开发期依赖
+#
+# 运行本项目本身**零第三方依赖**（只用标准库的 sqlite3 与 tkinter），
+# 下面这些只在开发与测试阶段需要：
+#
+#   pytest / pytest-cov —— 实验四的单元测试与覆盖率分析
+#   pylint              —— 代码风格与常规异味检查
+#   bandit              —— 安全问题扫描
+#   mypy                —— 静态类型检查（ESBMC 的 Python 前端不可用时的替代）
+#
+# 安装：
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements-dev.txt
+
+pytest>=8.0
+pytest-cov>=5.0
+pylint>=4.0
+bandit>=1.7
+mypy>=1.10

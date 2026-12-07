@@ -1,0 +1,88 @@
+# 多人共享记账系统 · 持续集成工作流
+#
+# 触发条件：推送到 main 分支，或向 main 分支发起 Pull Request。
+#
+# 工作流分为两类步骤：
+#   1. **门禁步骤（gate）**：单元测试与集成测试。任何一条用例失败都会让
+#      整个工作流变红，因此这一类步骤的退出码必须为 0。
+#   2. **观察步骤（report）**：静态分析工具的扫描结果。这些工具在本项目里
+#      **故意**存在误报（例如 bandit 会把参数化 SQL 的 f-string 拼接当成
+#      SQL 注入），而且工程里还放着一份「故意植入缺陷」的样本模块，
+#      因此这些步骤使用 --exit-zero，只展示结果、不阻断流水线。
+#      这样既能把扫描结果留在 Actions 日志里，又不会让流水线长期挂着红灯。
+
+name: Python Project CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    # 运行此任务的操作系统环境
+    runs-on: ubuntu-latest
+
+    steps:
+      # 第一步：检出代码库
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 第二步：准备 Python 环境（版本与本机开发环境保持一致）
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 第三步：安装依赖
+      # 说明：本项目运行期零第三方依赖（只用标准库 sqlite3 / tkinter），
+      # 下面的依赖全部是「开发与测试」阶段才需要的。
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-cov pylint bandit mypy
+
+      # 第四步：门禁步骤 —— 单元测试与集成测试
+      # tests/ 下同时存在两套用例：
+      #   * 实验三遗留的 unittest 风格用例（test_record.py 等）
+      #   * 实验四新增的 pytest 风格用例（test_lab4_*.py）
+      # 两者互不干扰，pytest 会把 unittest 的用例也一并收集。
+      - name: Run unit tests (pytest)
+        run: python -m pytest tests -v
+
+      # 第五步：门禁步骤 —— 覆盖率分析
+      # 任务书要求选定的子功能覆盖率达到 80% 以上；
+      # 这里对「金额校验与分摊算法」子功能给出实测覆盖率。
+      - name: Coverage analysis
+        run: |
+          python -m pytest tests/test_lab4_amount_allocator.py \
+            --cov=shared_ledger.support.amount_allocator \
+            --cov-report=term-missing
+
+      # 第六步：门禁步骤 —— 实验三的 unittest 用例单独再跑一遍，
+      # 确保实验四的改动没有破坏原有行为（回归测试）。
+      - name: Run regression suite (unittest)
+        run: python -m unittest discover -s tests
+
+      # 第七步：观察步骤 —— 代码风格与常规异味（pylint）
+      # 先看真实业务代码，要求零告警；再把「故意植入缺陷」的样本模块
+      # 一起扫进来，验证工具确实能发现那些缺陷。
+      - name: Static analysis (pylint) - business code
+        run: |
+          python -m pylint shared_ledger \
+            --ignore-patterns=lab4_planted_defects \
+            --score=y --exit-zero
+
+      - name: Static analysis (pylint) - including planted defects
+        run: python -m pylint shared_ledger --score=y --exit-zero
+
+      # 第八步：观察步骤 —— 安全扫描（bandit）
+      - name: Security scan (bandit)
+        run: python -m bandit -r shared_ledger --exit-zero
+
+      # 第九步：观察步骤 —— 类型一致性检查（mypy）
+      # 说明：ESBMC 的 Python 前端在本项目的平台上无法产出可用的验证条件，
+      # 因此按任务书允许的「另选一个静态分析工具」改用 mypy。
+      - name: Type check (mypy)
+        run: python -m mypy shared_ledger --no-pretty --exit-zero
