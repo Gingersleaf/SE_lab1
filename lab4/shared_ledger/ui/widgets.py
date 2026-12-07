@@ -19,8 +19,7 @@ from __future__ import annotations
 import functools
 import sqlite3
 import tkinter as tk
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from tkinter import messagebox, ttk
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 

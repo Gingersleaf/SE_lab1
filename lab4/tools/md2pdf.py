@@ -270,7 +270,16 @@ def html_to_pdf(browser: str, html_path: Path, pdf_path: Path) -> None:
         html_path.as_uri(),
     ]
     result = subprocess.run(
-        command, capture_output=True, text=True, timeout=180, check=False
+        command,
+        capture_output=True,
+        text=True,
+        # 必须显式指定编码：Windows 中文环境下 text=True 会用本地代码页（GBK）
+        # 解码浏览器输出，而浏览器 stderr 里含有非 GBK 字节时会直接抛
+        # UnicodeDecodeError，导致 PDF 明明已经生成却在最后一步报错。
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+        check=False,
     )
     if not pdf_path.exists():
         message = (result.stderr or result.stdout or "").strip()
